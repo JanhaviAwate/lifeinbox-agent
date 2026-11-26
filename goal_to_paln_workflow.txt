@@ -1,0 +1,7 @@
+Steps:
+1. Starting with user goal
+2. Goal analyzer : User goal(natural language) -> gemini (llm) -> structured GoalAnalysis 
+3. Date resolver : resolves date 
+4. Confirm deadline : Human in the loop , i.e pause and ask the user if needed
+5. Research -> Plan -> Approval : Tavily based research(web search) , structured plan , researching and creating sub tasks etc , user Approval
+6. create tasks

@@ -1,0 +1,40 @@
+[project]
+name = "lifeinbox-agent"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { email = "janhavi.awate@gmail.com" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "dateparser>=1.5.1",
+    "fastapi>=0.165.0",
+    "langchain-google-genai>=4.5.2",
+    "langchain-groq>=1.2.1",
+    "langchain-openai>=1.8.5",
+    "langgraph>=1.2.24",
+    "pydantic-settings>=2.16.3",
+    "pytest>=9.2.0",
+    "python-dateutil>=4.0.0",
+    "python-dotenv>=1.2.4",
+    "tavily-python>=0.8.5",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[project.scripts]
+lifeinbox-agent = "lifeinbox_agent:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
