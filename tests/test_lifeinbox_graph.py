@@ -16,8 +16,7 @@ def test_lifeinbox_graph():
     result = graph.invoke(
         {
             "user_input": (
-                "I want to prepare for my AI interview "
-                "in the next 7 days."
+                "Want to reduce 6 kg weight , what is the ideal time to reduce it by doing gym and eating healthy , make a plan for it within 2 weeks "
             )
         },
         config=config,
@@ -53,6 +52,15 @@ def test_lifeinbox_graph():
         print(result["url"])
 
     print("\nGenerated Plan:")
+    plan = resumed_result["plan"]
+
+    print("\nScheduling Status:")
+    print(resumed_result.get("scheduling_status"))
+
+    print("\nScheduling Message:")
+    print(resumed_result.get("scheduling_message"))
+
+    print("\nFinal Scheduled Plan:")
     plan = resumed_result["plan"]
 
     print(plan.model_dump_json(indent=2))

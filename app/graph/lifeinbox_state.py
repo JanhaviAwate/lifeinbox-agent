@@ -16,3 +16,5 @@ class LifeInboxState(TypedDict, total=False):
     confirmation_response: str | None
     research_results: list[dict]
     plan: GoalPlan
+    scheduling_status: str
+    scheduling_message: str | None

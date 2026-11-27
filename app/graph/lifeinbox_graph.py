@@ -1,3 +1,5 @@
+from datetime import timedelta,date
+
 from langgraph.graph import StateGraph, START, END
 from langgraph.types import interrupt
 from langgraph.checkpoint.memory import InMemorySaver
@@ -6,11 +8,16 @@ from app.graph.lifeinbox_state import LifeInboxState
 from app.services.goal_analyzer import analyze_goal
 from app.services.date_resolver import resolve_date_phrase
 
-
 from app.services.research_service import research_goal
 from app.services.llm_factory import get_structured_llm
 from app.models.plan import GoalPlan
 
+
+from app.services.plan_scheduler import (
+    schedule_plan,
+    PlanValidationError,
+)
+from app.services.date_resolver import get_local_now
 
 '''
 Node 1: Goal Analyzer-----------------------------------------------------------------------------------------------------
@@ -92,7 +99,7 @@ def deadline_confirmation_node(state: LifeInboxState):
     }
 
 '''
-Research node(Tavily search)
+Research node(Tavily search) ------------------------------------------------------------------------------------------------
 '''
 def research_node(state: LifeInboxState):
     goal_analysis = state["goal_analysis"]
@@ -108,7 +115,7 @@ def research_node(state: LifeInboxState):
     return {"research_results": results}
 
 '''
-Plan generator node 
+Plan generator node ------------------------------------------------------------------------------------------------
 '''
 def plan_generator_node(state: LifeInboxState):
     goal_analysis = state["goal_analysis"]
@@ -124,7 +131,7 @@ def plan_generator_node(state: LifeInboxState):
     You are LifeInbox, an AI personal action manager.
 
     Create a practical, achievable plan for the user's goal.
-
+    
     Goal:
     {goal_analysis.goal}
 
@@ -153,13 +160,92 @@ def plan_generator_node(state: LifeInboxState):
     7. Do not invent URLs.
     8. Do not include unnecessary tasks.
     9. Make the plan specific to the user's goal.
+    JSON output requirements:
+    Return the response as valid JSON.
+    The output must be a JSON object matching the GoalPlan schema.
+    Do not include Markdown formatting or code fences.
+    Do not add comments
     """
 
-    model = get_structured_llm(GoalPlan)
+    # model = get_structured_llm(GoalPlan)
+    model = get_structured_llm(
+        GoalPlan,
+        method="json_mode",
+    )
 
     plan = model.invoke(prompt)
 
     return {"plan": plan}
+
+'''
+Plan Schedular node 
+'''
+def plan_scheduler_node(state: LifeInboxState):
+    plan = state.get("plan")
+
+    if plan is None:
+        return {
+            "scheduling_status": "failed",
+            "scheduling_message": "No plan was generated.",
+        }
+
+    # Do not schedule if the user rejected the deadline.
+    if not state.get("deadline_confirmed"):
+        return {
+            "scheduling_status": "not_scheduled",
+            "scheduling_message": "Deadline was not confirmed.",
+        }
+
+    deadline_resolution = state.get("deadline_resolution")
+
+    # No deadline was provided by the user.
+    # Keep the plan unscheduled instead of inventing a deadline.
+    if not deadline_resolution:
+        return {
+            "scheduling_status": "needs_deadline",
+            "scheduling_message": (
+                "Please provide a deadline to schedule these tasks."
+            ),
+        }
+
+    proposed_deadline = deadline_resolution.get(
+        "proposed_deadline"
+    )
+
+    if not proposed_deadline:
+        return {
+            "scheduling_status": "needs_deadline",
+            "scheduling_message": (
+                "A valid deadline is required for scheduling."
+            ),
+        }
+
+    deadline = date.fromisoformat(proposed_deadline)
+
+    # Start scheduling from tomorrow.
+    start_date = get_local_now().date() + timedelta(days=1)
+
+    try:
+        scheduled_plan = schedule_plan(
+            plan=plan,
+            start_date=start_date,
+            deadline=deadline,
+            daily_capacity_minutes=180,
+        )
+
+        return {
+            "plan": scheduled_plan,
+            "scheduling_status": "scheduled",
+            "scheduling_message": (
+                "Tasks were successfully scheduled."
+            ),
+        }
+
+    except PlanValidationError as error:
+        return {
+            "scheduling_status": "failed",
+            "scheduling_message": str(error),
+        }
 
 
 '''
@@ -183,13 +269,17 @@ builder.add_node( #node3 for deadline confirmation when needed , HITL
     "deadline_confirmation",
     deadline_confirmation_node,
 )
-builder.add_node(
+builder.add_node( #node4
     "research",
      research_node
 )
-builder.add_node(
+builder.add_node(#node5
     "plan_generator", 
     plan_generator_node
+)
+builder.add_node(#node6
+    "plan_scheduler", 
+    plan_scheduler_node
 )
 #conditional route -------------------------------------------------------------------------------------------------------
 def route_after_confirmation(state: LifeInboxState):
@@ -233,6 +323,11 @@ builder.add_edge(
 )
 builder.add_edge(
     "plan_generator", 
+    "plan_scheduler"
+)
+
+builder.add_edge( 
+    "plan_scheduler",
     END
 )
 '''

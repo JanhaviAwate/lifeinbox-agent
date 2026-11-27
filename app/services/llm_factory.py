@@ -75,7 +75,8 @@ def get_llm():
     )
 
 
-def get_structured_llm(schema):
+
+def get_structured_llm(schema, method="function_calling"):
     models = get_available_models()
 
     provider_order = os.getenv(
@@ -85,7 +86,8 @@ def get_structured_llm(schema):
 
     structured_models = [
         models[provider.strip()].with_structured_output(
-            schema
+            schema,
+            method=method,
         )
         for provider in provider_order
         if provider.strip() in models
@@ -104,3 +106,4 @@ def get_structured_llm(schema):
     return primary.with_fallbacks(
         structured_models[1:]
     )
+
